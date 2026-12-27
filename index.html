@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101713"><title>SiteLocal AI</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+body{background:#0b100e;color:#edf5ef;font-family:Inter,system-ui,sans-serif}
+.panel{background:#121b17;border:1px solid #26352d;border-radius:18px}
+.muted{color:#9aaca0}.btn{background:#a3e635;color:#17220e;font-weight:800;border-radius:12px;padding:11px 16px}
+.btn:disabled{opacity:.5}.field{background:#0b120e;border:1px solid #304238;border-radius:11px;padding:12px;color:#fff;width:100%}
+.field:focus{outline:2px solid #84cc16}.tag{border:1px solid #38513d;border-radius:99px;padding:4px 9px;color:#bef264;font-size:12px}
+.hide{display:none!important}
+</style></head>
+<body>
+<header class="max-w-6xl mx-auto p-4 flex items-center justify-between">
+<div class="flex items-center gap-3"><div class="w-10 h-10 rounded-xl bg-lime-400 text-black grid place-items-center font-black">S</div><div><b class="text-xl">SiteLocal <span class="text-lime-300">IA</span></b><div class="text-xs muted">Prospecção inteligente • Sites em minutos</div></div></div>
+<div class="flex items-center gap-2"><span id="userEmail" class="text-xs muted"></span><button id="logout" class="hide text-sm border border-slate-700 rounded-xl px-3 py-2">Sair</button></div></header>
+<main class="max-w-6xl mx-auto p-4">
+<section id="auth" class="max-w-md mx-auto panel p-6 mt-10">
+<div class="text-center mb-6"><span class="tag">ACESSO AO PAINEL</span><h1 class="text-2xl font-bold mt-3">Entre na sua conta</h1><p class="muted text-sm mt-2">Crie sua conta grátis ou faça login para começar.</p></div>
+<div class="space-y-3"><input id="email" class="field" type="email" placeholder="Seu e-mail" autocomplete="email"><input id="password" class="field" type="password" placeholder="Senha (mínimo 6 caracteres)" autocomplete="current-password"><button id="signin" class="btn w-full">Entrar</button><button id="signup" class="w-full border border-lime-500/40 text-lime-200 rounded-xl p-3 font-semibold">Criar conta grátis</button><p id="authMsg" class="text-sm muted text-center"></p></div></section>
+<section id="app" class="hide space-y-5">
+<div class="grid md:grid-cols-3 gap-3">
+<div class="panel p-5"><p class="muted text-sm">Plano atual</p><div class="text-2xl font-bold mt-1" id="plan">FREE</div><p class="text-xs muted mt-2">Pagamentos desativados nesta versão de testes.</p></div>
+<div class="panel p-5"><p class="muted text-sm">Empresas cadastradas</p><div class="text-2xl font-bold mt-1" id="leadCount">0</div><p class="text-xs muted mt-2">Seus leads ficam salvos na nuvem.</p></div>
+<div class="panel p-5"><p class="muted text-sm">Publicação</p><div class="text-2xl font-bold mt-1 text-lime-300">Cloud</div><p class="text-xs muted mt-2">Sites gerados ficam hospedados no Supabase Storage.</p></div></div>
+<div class="panel p-5"><div class="flex flex-wrap items-center justify-between gap-2 mb-4"><div><h2 class="text-xl font-bold">Encontrar empresas sem site</h2><p class="muted text-sm">Pesquise negócios reais por nicho e cidade.</p></div><span class="tag">IA conectada</span></div>
+<div class="grid sm:grid-cols-3 gap-3"><input id="niche" class="field" placeholder="Ex.: barbearia"><input id="city" class="field" placeholder="Ex.: Muriaé - MG"><button id="search" class="btn">Buscar empresas</button></div><p id="searchMsg" class="muted text-sm mt-3"></p></div>
+<div class="panel p-5"><div class="flex justify-between items-center gap-2 mb-4"><div><h2 class="text-xl font-bold">Seus leads</h2><p class="muted text-sm">Gere um site e compartilhe a prévia com o cliente.</p></div><button id="refresh" class="border border-slate-700 rounded-xl px-3 py-2 text-sm">Atualizar</button></div><div id="leads" class="space-y-3"><p class="muted text-sm">Carregando seus leads...</p></div></div>
+<div class="grid md:grid-cols-3 gap-3">
+<div class="panel p-5"><span class="tag">GRÁTIS</span><h3 class="font-bold text-xl mt-3">Grátis</h3><p class="muted text-sm mt-2">Para conhecer a plataforma.</p><p class="text-sm mt-3">1 site publicado • 5 ações/dia</p></div>
+<div class="panel p-5"><span class="tag">PLUS</span><h3 class="font-bold text-xl mt-3">Plus</h3><p class="muted text-sm mt-2">Para quem está começando a vender.</p><p class="text-sm mt-3">20 sites • 100 ações/dia</p></div>
+<div class="panel p-5"><span class="tag">PRO</span><h3 class="font-bold text-xl mt-3">Pro</h3><p class="muted text-sm mt-2">Para operação em escala.</p><p class="text-sm mt-3">100 sites • 500 ações/dia</p></div></div>
+<p class="muted text-xs text-center">Versão de testes • Nenhuma cobrança é realizada.</p></section></main>
+<script type="module">
+import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';
+const sb=createClient('https://ugjhptesnhmmckissgpk.supabase.co','sb_publishable_cStrhSI1PS8Z_DZwhtxj2g_ukToSOSd');
+const $=id=>document.getElementById(id);let leads=[];
+const msg=(id,value)=>{$(id).textContent=value;};
+function escapeHTML(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+async function showSession(){
+ const {data,error}=await sb.auth.getSession();
+ if(error){msg('authMsg',error.message);return;}
+ const session=data.session;
+ if(!session){$('auth').classList.remove('hide');$('app').classList.add('hide');$('logout').classList.add('hide');$('userEmail').textContent='';return;}
+ $('auth').classList.add('hide');$('app').classList.remove('hide');$('logout').classList.remove('hide');$('userEmail').textContent=session.user.email||'';
+ await loadLeads();
+}
+$('signin').onclick=async()=>{msg('authMsg','Entrando...');const {error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});msg('authMsg',error?error.message:'Login realizado.');if(!error)await showSession();};
+$('signup').onclick=async()=>{msg('authMsg','Criando conta...');const {data,error}=await sb.auth.signUp({email:$('email').value.trim(),password:$('password').value});msg('authMsg',error?error.message:(data.session?'Conta criada!':'Conta criada. Confira seu e-mail para confirmar o cadastro.'));if(data.session)await showSession();};
+$('logout').onclick=async()=>{await sb.auth.signOut();await showSession();};
+sb.auth.onAuthStateChange(()=>{setTimeout(showSession,0);});
+async function loadLeads(){
+ $('leads').textContent='Carregando...';
+ const {data,error}=await sb.from('leads').select('id,name,category,city,phone,address,rating,reviews,stage,site_id,created_at').order('created_at',{ascending:false}).limit(200);
+ if(error){$('leads').textContent='Erro ao carregar leads: '+error.message;return;}
+ leads=data||[];$('leadCount').textContent=String(leads.length);
+ const {data:profile}=await sb.from('profiles').select('plan').maybeSingle();
+ $('plan').textContent=(profile?.plan||'free').toUpperCase();render();
+}
+function render(){
+ if(!leads.length){$('leads').innerHTML='<p class="muted text-sm">Nenhuma empresa cadastrada ainda. Faça uma busca acima.</p>';return;}
+ $('leads').innerHTML=leads.map(l=>'<article class="rounded-xl border border-slate-700/70 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3"><div class="min-w-0"><b>'+escapeHTML(l.name)+'</b><p class="text-sm muted">'+escapeHTML(l.category||'Empresa')+' • '+escapeHTML(l.city||'')+'</p><p class="text-xs muted mt-1">'+escapeHTML(l.phone||'')+'</p></div><button class="btn text-sm" data-generate="'+escapeHTML(l.id)+'">Gerar site com IA</button></article>').join('');
+ document.querySelectorAll('[data-generate]').forEach(button=>button.onclick=()=>generate(button.dataset.generate,button));
+}
+$('refresh').onclick=loadLeads;
+$('search').onclick=async()=>{
+ const query=$('niche').value.trim(),city=$('city').value.trim();
+ if(query.length<2||city.length<2){msg('searchMsg','Informe o nicho e a cidade.');return;}
+ const button=$('search');button.disabled=true;button.textContent='Pesquisando...';msg('searchMsg','A IA está procurando empresas. Aguarde...');
+ try{
+  const {data,error}=await sb.functions.invoke('api',{body:{action:'search',query,city,max:10}});
+  if(error||data?.error){msg('searchMsg',data?.error||error.message);return;}
+  msg('searchMsg','Busca concluída: '+(data.added||0)+' novos leads adicionados.');await loadLeads();
+ }catch(e){msg('searchMsg',e.message||'Falha na busca.');}
+ finally{button.disabled=false;button.textContent='Buscar empresas';}
+};
+async function generate(id,button){
+ button.disabled=true;button.textContent='Gerando...';
+ try{
+  const {data,error}=await sb.functions.invoke('api',{body:{action:'generate',lead_id:id}});
+  if(error||data?.error){alert(data?.error||error.message);return;}
+  if(data?.published_url){window.open(data.published_url,'_blank','noopener');alert('Site publicado com sucesso!');}
+  await loadLeads();
+ }catch(e){alert(e.message||'Falha ao gerar o site.');}
+ finally{button.disabled=false;button.textContent='Gerar site com IA';}
+}
+showSession();
+</script></body></html>
