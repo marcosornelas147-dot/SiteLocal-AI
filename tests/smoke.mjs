@@ -33,7 +33,15 @@ try {
   assert.equal(state.tailwindGridLoaded, true, 'Tailwind layout CSS must load');
   assert.equal(state.horizontalOverflow, false, 'mobile layout must not overflow horizontally');
   assert.deepEqual(pageErrors, [], `browser JavaScript errors: ${pageErrors.join('; ')}`);
-  console.log('PASS', JSON.stringify(state));
+  const renderPage = await browser.newPage();
+  const renderResponse = await renderPage.goto(url + 'site.html?slug=test-page', { waitUntil: 'domcontentloaded', timeout: 60000 });
+  assert.equal(renderResponse.status(), 200, 'public site renderer must return HTTP 200');
+  await renderPage.waitForFunction(() => document.querySelector('#site')?.style.display === 'block', { timeout: 30000 });
+  const siteFrame = renderPage.frames().find(frame => frame.url() === 'about:srcdoc');
+  assert.ok(siteFrame, 'published HTML must render inside the isolated iframe');
+  assert.equal(await siteFrame.locator('#ready').textContent(), 'Render OK');
+  await renderPage.close();
+  console.log('PASS', JSON.stringify(state), 'PUBLIC_RENDERER=PASS');
 } finally {
   await browser.close();
 }
